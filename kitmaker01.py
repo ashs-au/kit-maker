@@ -5,9 +5,8 @@ import struct
 # =====================================================================
 # 1. CUSTOMIZABLE PAD LAYOUT & KEYWORD RULES
 # Pad indices: 0=A01, 1=A02, 2=A03, 3=A04 ... 15=A16
-# Order of rules matters (e.g., check 'open' hats before general 'hat')
 # =====================================================================
-PAD_LAYOUT = [
+PAD_LAYOUT = (
     {
         "name": "Kicks",
         "pads": (0, 4, 8, 12),   # A01, A05, A09, A13 (Col 1)
@@ -33,8 +32,10 @@ PAD_LAYOUT = [
         "pads": (3, 7, 11, 15),  # A04, A08, A12, A16 (Col 4)
         "keywords": ("perc", "tom", "conga", "bongo", "shaker", "tamb", "cowbell", "crash", "ride", "cym", "fx", "vox")
     }
-]
+)
 
+# Pads assigned to Mute Group 1 (A03, A07, A11, A15 = Column 3 Hats)
+MUTE_GROUP_1_PADS = (2, 6, 10, 14)
 
 def assign_sounds_to_pads(wav_files):
     """Routes up to 16 wav filenames into the 16 Bank A pad slots."""
@@ -42,13 +43,11 @@ def assign_sounds_to_pads(wav_files):
     unassigned = []
 
     for wav in sorted(wav_files)[:16]:
-        # Clean filename for matching (lowercase, split on non-alphanumeric)
         clean_name = os.path.splitext(wav)[0].lower()
         tokens = set(re.split(r'[^a-z0-9]+', clean_name))
         placed = False
 
         for rule in PAD_LAYOUT:
-            # Match either whole word tokens or substrings
             if any(kw in tokens or kw in clean_name for kw in rule["keywords"]):
                 for pad_idx in rule["pads"]:
                     if assigned[pad_idx] is None:
@@ -61,7 +60,7 @@ def assign_sounds_to_pads(wav_files):
         if not placed:
             unassigned.append(wav)
 
-    # Spill any unmatched or overflow samples into remaining open pads (A01 -> A16)
+    # Spill any unmatched or overflow samples into remaining open pads
     for wav in unassigned:
         for pad_idx in range(16):
             if assigned[pad_idx] is None:
@@ -97,7 +96,7 @@ def create_mpc1000_pgm(folder_path):
     struct.pack_into('<H', buf, 0x00, 0x2A04)
     buf[0x04:0x14] = b'MPC1000 PGM 1.00'
 
-     # 2. Sample & Pad Data (64 pads * 164 bytes each, starting at 0x18)
+    # 2. Sample & Pad Data (64 pads * 164 bytes each, starting at 0x18)
     for pad_idx in range(64):
         pad_offset = 0x18 + (pad_idx * 164)
 
@@ -140,9 +139,7 @@ def create_mpc1000_pgm(folder_path):
     print(f"Built kit: {pgm_name}.pgm")
 
 if __name__ == "__main__":
-    # Drag and drop your main folder into Terminal or paste the path below:
     root_dir = input("Drag your master kits folder here and press Enter: ").strip().strip("'\"")
-    # Handle macOS Terminal backslash-escaped spaces
     root_dir = root_dir.replace("\\ ", " ")
 
     if os.path.isdir(root_dir):
